@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0
+## 0.0.1
 
 - Plan releases in dependency order and test installed wheels outside the checkout.
 - Build Python and native distributions, verify checksums and resume partial releases.

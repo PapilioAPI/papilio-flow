@@ -1,5 +1,16 @@
 # Release guide
 
+## Run from source
+
+Clone Flow next to your project. Run the following in a Bash shell in the project directory.
+The function keeps the project as the working directory. Flow uses its own environment.
+
+```bash
+flow() {
+  PYTHONPATH=../papilio-flow uv run --project ../papilio-flow --extra banner --extra native python -m papilio_flow "$@"
+}
+```
+
 ## Configure only what you use
 
 Flow reads static project metadata from `pyproject.toml`. Test dependencies
@@ -30,7 +41,7 @@ workflows. The optional Redis service uses port 6379 on a Linux runner.
 ```sh
 flow plan . ../another-project --json
 flow build --out dist
-flow verify dist --tag v0.1.0
+flow verify dist --tag v0.0.1
 flow test --wheel dist/*.whl --python 3.13 --types
 ```
 
@@ -52,13 +63,19 @@ flow publish dist --to github
 
 Keep the token outside the repository. The PyPI command accepts
 `UV_PUBLISH_TOKEN` or uses trusted publishing if a token is absent.
-Grant `id-token: write` only to a release job in the caller repository.
-Download the verified artifact in that job. Run the publish command there.
+The reusable project workflow accepts a repository secret named `PYPI_TOKEN`.
+For trusted publishing, run the upload in a dedicated caller job with
+`id-token: write` and a matching PyPI trusted publisher.
 For GitHub, sign in with gh and push the matching version tag first.
 Existing remote files must have the verified SHA-256 digest. If an upload
 stops, rerun it with the original directory including SHA256SUMS.
 
 ## Reusable workflows
+
+Start with the [project workflow](../README.md#use-flow-in-a-repository).
+Set `redis: true` for a Redis test service. For native releases use
+`systems: '["ubuntu-latest", "macos-latest", "windows-latest"]'`.
+To build without uploading, call the test and build workflows separately.
 
 ```yaml
 jobs:
@@ -71,7 +88,7 @@ jobs:
     needs: checks
     uses: PapilioAPI/papilio-flow/.github/workflows/build.yml@main
     with:
-      tag: v0.1.0
+      tag: v0.0.1
 ```
 
 Pin workflows to a reviewed commit in production. For native builds pass
@@ -99,6 +116,11 @@ Use the same banner configuration when editing a photo caption.
 
 ## Organization index
 
-`flow family PapilioAPI --json` lists public, active, non-fork repositories
-with a same-name PyPI project and a matching source URL. The Papilio
-framework owns its own documentation layout and SVG animation.
+`flow family PapilioAPI --json` reads each public repository’s distribution name
+from its default branch and verifies the PyPI source link. Archived projects,
+forks, applications with `tool.uv.package = false` and unpublished projects are skipped.
+
+Only the framework calls `PapilioAPI/papilio-flow/.github/workflows/family.yml@main`.
+It runs `flow family PapilioAPI --refresh` in the caller’s checkout. Flow updates
+the family markers in both READMEs and renders both transparent banners. An empty
+inventory leaves the existing files intact.
