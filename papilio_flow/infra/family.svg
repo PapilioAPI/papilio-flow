@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="name">
+  <title id="name">Papilio and the colors of the family</title>
+  <defs>
+    <g id="butterfly" fill="currentColor">
+      <path d="M-1 3C-14 3-20-4-23-18C-9-15-1-11-1 3ZM1 3C14 3 20-4 23-18C9-15 1-11 1 3Z"/>
+      <path d="M-1 5Q-19 0-13 18Q-4 13-1 5ZM1 5Q19 0 13 18Q4 13 1 5Z" opacity=".8"/>
+    </g>
+  </defs>
+  <style>
+    .wordmark { filter: brightness({{brightness}}); }
+    @media (prefers-reduced-motion: no-preference) {
+      .flight { animation: gather 12s var(--delay) infinite both; }
+      .flutter { animation: beat 1.65s var(--delay) ease-in-out infinite alternate; }
+      @keyframes gather {
+        0%, 15%, 100% { opacity:1; transform:translate(0,0) scale(1) }
+        27% { opacity:1; transform:translate(calc(var(--dx) * .28),-13px) rotate(9deg) }
+        44%, 53% { opacity:0; transform:translate(var(--dx),var(--dy)) scale(.1) }
+        75% { opacity:1; transform:translate(0,7px) scale(1) }
+      }
+      @keyframes beat {
+        0%, 55%, 100% { transform:scaleX(1) rotate(-3deg) }
+        22%, 76% { transform:scaleX(.45) rotate(5deg) }
+      }
+    }
+  </style>
+{{formation}}
+  <image class="wordmark" href="data:image/png;base64,{{logo}}" x="380" y="91" width="440" height="178"/>
+</svg>

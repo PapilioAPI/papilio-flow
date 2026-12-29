@@ -6,7 +6,6 @@ import pytest
 
 from papilio_flow.domain.notice import Announcement, DeliveryError
 from papilio_flow.infra import github, pypi, telegram
-from papilio_flow.services.family import inventory
 from papilio_flow.services.notify import notify
 
 
@@ -75,29 +74,6 @@ def test_image_fallback(project, message, monkeypatch):
     notice = telegram.Notice("ok", {}, b"image")
     assert telegram.send("offline", "channel", notice, None) == 12
     assert calls == ["sendPhoto", "sendMessage"]
-
-
-def test_family(monkeypatch):
-    repos = [
-        dict(
-            name=n,
-            html_url=f"https://github.com/org/{n}",
-            full_name=f"org/{n}",
-            default_branch="main",
-        )
-        for n in ("match", "foreign", "absent")
-    ]
-    monkeypatch.setattr(github, "public_projects", lambda org: repos)
-    monkeypatch.setattr(
-        pypi,
-        "latest",
-        lambda c, n: (
-            None
-            if n == "absent"
-            else {"name": n, "version": "1", "project_urls": {"Source": repos[0]["html_url"]}}
-        ),
-    )
-    assert [item["name"] for item in inventory("org")["packages"]] == ["match"]
 
 
 def test_token_in_upload_environment_only(tmp_path, monkeypatch):

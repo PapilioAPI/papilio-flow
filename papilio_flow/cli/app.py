@@ -106,7 +106,8 @@ def announce(
 
 
 @app.command("family")
-def family(organization: str, as_json: Json = False):
-    """List GitHub organization projects with confirmed PyPI distributions."""
-
-    show(inventory(organization), as_json)
+def family(
+    organization: str, path: Root = Path("."), refresh: bool = False, as_json: Json = False
+):
+    """List published projects or refresh the family index and both banners."""
+    show(inventory(organization, refresh=path if refresh else None), as_json)
