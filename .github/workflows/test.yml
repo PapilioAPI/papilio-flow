@@ -14,6 +14,8 @@ on:
       redis:
         type: boolean
         default: false
+env:
+  PYTHONPATH: .flow-src
 permissions:
   contents: read
 jobs:
@@ -36,7 +38,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install papilio-flow==0.1.0
-      - run: flow test --python "${{ matrix.python }}" ${{ inputs.types && '--types' || '' }}
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .flow-src
+          persist-credentials: false
+      - run: python -m pip install "uv>=0.13,<1"
+      - run: uv run --project .flow-src --no-dev python -m papilio_flow test --python "${{ matrix.python }}" ${{ inputs.types && '--types' || '' }}
         env:
           PAPILIO_TEST_REDIS_URL: ${{ inputs.redis && 'redis://127.0.0.1:6379/0' || '' }}

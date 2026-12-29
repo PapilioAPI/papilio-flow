@@ -12,9 +12,14 @@ on:
       tag:
         type: string
         required: true
+      redis:
+        type: boolean
+        default: false
       verify-python:
         type: string
         default: '["3.13"]'
+env:
+  PYTHONPATH: .flow-src
 permissions:
   contents: read
 jobs:
@@ -27,8 +32,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ inputs.python }}
-      - run: python -m pip install papilio-flow==0.1.0
-      - run: flow build --kind ${{ inputs.systems == '[]' && 'standard' || 'sdist' }}
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .flow-src
+          persist-credentials: false
+      - run: python -m pip install "uv>=0.13,<1"
+      - run: uv run --project .flow-src --no-dev python -m papilio_flow build --kind ${{ inputs.systems == '[]' && 'standard' || 'sdist' }}
       - uses: actions/upload-artifact@v4
         with:
           name: source
@@ -82,8 +93,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ inputs.python }}
-      - run: python -m pip install papilio-flow==0.1.0
-      - run: flow verify dist --tag "$RELEASE_TAG"
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .flow-src
+          persist-credentials: false
+      - run: python -m pip install "uv>=0.13,<1"
+      - run: uv run --project .flow-src --no-dev python -m papilio_flow verify dist --tag "$RELEASE_TAG"
         env:
           RELEASE_TAG: ${{ inputs.tag }}
       - uses: actions/upload-artifact@v4
@@ -98,6 +115,11 @@ jobs:
       matrix:
         python: ${{ fromJSON(inputs.verify-python) }}
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: ${{ inputs.redis && 'redis:8.4-alpine' || '' }}
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 2s --health-retries 15
     steps:
       - uses: actions/checkout@v6
         with:
@@ -109,5 +131,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install papilio-flow==0.1.0
-      - run: flow test --python "${{ matrix.python }}" --wheel dist/*.whl
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .flow-src
+          persist-credentials: false
+      - run: python -m pip install "uv>=0.13,<1"
+      - shell: bash
+        run: uv run --project .flow-src --no-dev python -m papilio_flow test --python "${{ matrix.python }}" --wheel dist/*.whl
+        env:
+          PAPILIO_TEST_REDIS_URL: ${{ inputs.redis && 'redis://127.0.0.1:6379/0' || '' }}

@@ -18,6 +18,8 @@ on:
         required: false
       review:
         required: false
+env:
+  PYTHONPATH: .flow-src
 permissions:
   contents: read
 concurrency: notice-${{ github.repository }}-${{ github.ref }}-${{ inputs.mode }}
@@ -32,7 +34,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - run: python -m pip install "papilio-flow[banner]==0.1.0"
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .flow-src
+          persist-credentials: false
+      - run: python -m pip install "uv>=0.13,<1"
       - uses: actions/cache/restore@v4
         if: ${{ !inputs.preview }}
         with:
@@ -40,6 +48,7 @@ jobs:
           key: delivery-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.message-id }}-${{ github.event.release.id || github.event.pull_request.number || github.sha }}
       - name: Render or deliver
         env:
+          GH_TOKEN: ${{ github.token }}
           MODE: ${{ inputs.mode }}
           PREVIEW: ${{ inputs.preview }}
           EDIT_ID: ${{ inputs.message-id }}
@@ -50,7 +59,7 @@ jobs:
           args=()
           if [[ "$PREVIEW" == true ]]; then args+=(--preview); fi
           if [[ -n "$EDIT_ID" ]]; then args+=(--message-id "$EDIT_ID"); fi
-          flow notify "$MODE" "${args[@]}" --link github --link pypi
+          uv run --project .flow-src --no-dev --extra banner python -m papilio_flow notify "$MODE" "${args[@]}" --link github --link pypi
       - uses: actions/cache/save@v4
         if: always() && !inputs.preview
         with:

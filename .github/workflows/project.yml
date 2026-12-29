@@ -1,0 +1,64 @@
+name: Test and release one project
+on:
+  workflow_call:
+    inputs:
+      redis:
+        type: boolean
+        default: false
+      systems:
+        description: Native wheel runners, empty for pure Python
+        type: string
+        default: '[]'
+    secrets:
+      pypi-token:
+        required: false
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.ref_type != 'tag'
+    uses: ./.github/workflows/test.yml
+    with:
+      redis: ${{ inputs.redis }}
+
+  build:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/build.yml
+    with:
+      tag: ${{ github.ref_name }}
+      systems: ${{ inputs.systems }}
+      redis: ${{ inputs.redis }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .flow-src
+          persist-credentials: false
+      - run: python -m pip install "uv>=0.13,<1"
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified
+          path: dist
+      - name: Publish the verified files for this tag
+        env:
+          UV_PUBLISH_TOKEN: ${{ secrets.pypi-token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          PYTHONPATH: .flow-src
+        run: |
+          if [[ -z "$UV_PUBLISH_TOKEN" ]]; then
+            echo "No PYPI_TOKEN configured. The verified artifact is ready for manual publication." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          uv run --project .flow-src --no-dev python -m papilio_flow publish dist --to pypi --tag "$RELEASE_TAG"
