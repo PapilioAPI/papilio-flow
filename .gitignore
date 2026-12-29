@@ -1,0 +1,9 @@
+__pycache__/
+.*_cache/
+.venv*/
+.env*
+.pypi-token
+dist/
+build/
+*.egg-info/
+.flow/
