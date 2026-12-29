@@ -1,0 +1,42 @@
+name: Test a Python distribution
+on:
+  workflow_call:
+    inputs:
+      python:
+        type: string
+        default: '["3.13"]'
+      systems:
+        type: string
+        default: '["ubuntu-latest"]'
+      types:
+        type: boolean
+        default: false
+      redis:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ${{ fromJSON(inputs.python) }}
+        os: ${{ fromJSON(inputs.systems) }}
+    runs-on: ${{ matrix.os }}
+    services:
+      redis:
+        image: ${{ inputs.redis && 'redis:8.4-alpine' || '' }}
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 2s --health-retries 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install papilio-flow==0.1.0
+      - run: flow test --python "${{ matrix.python }}" ${{ inputs.types && '--types' || '' }}
+        env:
+          PAPILIO_TEST_REDIS_URL: ${{ inputs.redis && 'redis://127.0.0.1:6379/0' || '' }}

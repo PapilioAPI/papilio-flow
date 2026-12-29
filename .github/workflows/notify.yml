@@ -1,0 +1,58 @@
+name: Telegram
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        default: release
+      preview:
+        type: boolean
+        default: true
+      message-id:
+        type: string
+        default: ''
+    secrets:
+      bot:
+        required: false
+      channel:
+        required: false
+      review:
+        required: false
+permissions:
+  contents: read
+concurrency: notice-${{ github.repository }}-${{ github.ref }}-${{ inputs.mode }}
+jobs:
+  notice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install "papilio-flow[banner]==0.1.0"
+      - uses: actions/cache/restore@v4
+        if: ${{ !inputs.preview }}
+        with:
+          path: .flow/receipts
+          key: delivery-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.message-id }}-${{ github.event.release.id || github.event.pull_request.number || github.sha }}
+      - name: Render or deliver
+        env:
+          MODE: ${{ inputs.mode }}
+          PREVIEW: ${{ inputs.preview }}
+          EDIT_ID: ${{ inputs.message-id }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.bot }}
+          TELEGRAM_CHAT_ID: ${{ secrets.channel }}
+          TELEGRAM_PR_CHAT_ID: ${{ secrets.review }}
+        run: |
+          args=()
+          if [[ "$PREVIEW" == true ]]; then args+=(--preview); fi
+          if [[ -n "$EDIT_ID" ]]; then args+=(--message-id "$EDIT_ID"); fi
+          flow notify "$MODE" "${args[@]}" --link github --link pypi
+      - uses: actions/cache/save@v4
+        if: always() && !inputs.preview
+        with:
+          path: .flow/receipts
+          key: delivery-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.message-id }}-${{ github.event.release.id || github.event.pull_request.number || github.sha }}
